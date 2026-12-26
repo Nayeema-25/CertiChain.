@@ -2,13 +2,14 @@
 const express = require('express')
 const cors = require('cors')
 const crypto = require('crypto')
+
 const app = express()
-const PORT = 5000
+const PORT = process.env.PORT || 5000
 
 app.use(express.json())
 app.use(cors())
 
-// Temporary certificate records for testing
+// Certificate records for testing
 const certificates = [
     {
         certificateId: 'CERT2026001',
@@ -25,13 +26,15 @@ const certificates = [
         issueDate: '20 November 2025'
     }
 ]
-// Generate SHA-256 hash for a certificate
+
+// Generate SHA-256 certificate hash
 function generateCertificateHash(certificate) {
     return crypto
         .createHash('sha256')
         .update(JSON.stringify(certificate))
         .digest('hex')
 }
+
 // Backend home route
 app.get('/', (req, res) => {
     res.send('CERTICHAIN Backend is running!')
@@ -42,7 +45,7 @@ app.get('/api/certificates/:id', (req, res) => {
     const certificateId = req.params.id
 
     const certificate = certificates.find(
-        (cert) => cert.certificateId === certificateId
+        cert => cert.certificateId === certificateId
     )
 
     if (!certificate) {
@@ -55,13 +58,16 @@ app.get('/api/certificates/:id', (req, res) => {
     res.json({
         success: true,
         message: 'Certificate found!',
-        certificate: certificate,
-
+        certificate,
         certificateHash: generateCertificateHash(certificate)
-
     })
 })
 
-app.listen(PORT, () => {
-    console.log(`CERTICHAIN server running on port ${PORT}`)
-})
+// Local development and Vercel export
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`CERTICHAIN server running on port ${PORT}`)
+    })
+}
+
+module.exports = app

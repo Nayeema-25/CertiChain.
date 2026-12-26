@@ -11,8 +11,7 @@ const SEPOLIA_RPC_URL = 'https://ethereum-sepolia-rpc.publicnode.com'
 
 // Use the same computer/network host as the page. This works on both
 // localhost and a phone opening the site through the computer's IPv4 address.
-const API_BASE_URL = `http://${window.location.hostname}:5000`
-
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
 const CONTRACT_ABI = [
   'function issueCertificate(bytes32 certificateHash) external',
   'function verifyCertificate(bytes32 certificateHash) external view returns (bool valid, address issuedBy, uint256 issuedAt)',
