@@ -1,0 +1,50 @@
+# =====================================
+# CERTICHAIN - Git Ignore
+# =====================================
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+dist/
+**/dist/
+bundle/
+
+# Hardhat generated files
+artifacts/
+cache/
+types/
+coverage/
+snapshots/
+.gas-snapshot
+
+# Hardhat deployment output
+/blockchain/ignition/deployments/
+
+# Hardhat AI-generated folders
+/blockchain/.agents/
+/blockchain/.claude/
+
+# Hardhat sample contracts and tests
+/blockchain/contracts/Counter.sol
+/blockchain/contracts/Counter.t.sol
+/blockchain/test/Counter.ts
+/blockchain/ignition/modules/Counter.ts
+
+# Unnecessary generated file
+/blockchain/10.0.10
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
