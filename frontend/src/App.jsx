@@ -9,9 +9,8 @@ const CONTRACT_ADDRESS = '0xE59479bD46916910479Cb4ac34eBf1011bc9df08'
 const SEPOLIA_CHAIN_ID = 11155111
 const SEPOLIA_RPC_URL = 'https://ethereum-sepolia-rpc.publicnode.com'
 
-// Use the same computer/network host as the page. This works on both
-// localhost and a phone opening the site through the computer's IPv4 address.
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
+
 const CONTRACT_ABI = [
   'function issueCertificate(bytes32 certificateHash) external',
   'function verifyCertificate(bytes32 certificateHash) external view returns (bool valid, address issuedBy, uint256 issuedAt)',
@@ -30,6 +29,7 @@ function App() {
   const [blockchainMessage, setBlockchainMessage] = useState('')
   const [blockchainLoading, setBlockchainLoading] = useState(false)
   const [blockchainVerification, setBlockchainVerification] = useState(null)
+
   const latestVerificationRequest = useRef(0)
 
   // Read certificate ID from a QR verification URL
@@ -62,6 +62,7 @@ function App() {
     const address = await signer.getAddress()
 
     setWalletAddress(address)
+
     return { provider, signer, address }
   }
 
@@ -70,8 +71,7 @@ function App() {
     return new ethers.JsonRpcProvider(SEPOLIA_RPC_URL)
   }
 
-  // Validate the specific certificate hash passed to the function.
-  // This prevents accidentally reading a stale hash from React state.
+  // Validate certificate hash
   const getBytes32Hash = (hashValue) => {
     const cleanHash = String(hashValue || '').trim().replace(/^0x/i, '')
 
@@ -95,8 +95,7 @@ function App() {
     }
   }
 
-  // Fetch certificate from backend.
-  // Only the newest request is allowed to update the screen.
+  // Fetch certificate from backend
   const handleVerify = async (idToVerify = certificateId) => {
     const requestedId = String(idToVerify || '').trim()
 
@@ -123,13 +122,23 @@ function App() {
     setBlockchainVerification(null)
 
     try {
+      // IMPORTANT: API_BASE_URL already contains /api.
+      // Do not add /api again here.
       const response = await fetch(
-        `${API_BASE_URL}/api/certificates/${encodeURIComponent(requestedId)}`
+        `${API_BASE_URL}/certificates/${encodeURIComponent(requestedId)}`
       )
+
+      const contentType = response.headers.get('content-type') || ''
+
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          'The backend did not return JSON. Please check the Vercel API deployment and routing.'
+        )
+      }
 
       const data = await response.json()
 
-      // Ignore an older response if another certificate was requested later.
+      // Ignore older responses
       if (requestNumber !== latestVerificationRequest.current) return
 
       if (!response.ok) {
@@ -137,7 +146,7 @@ function App() {
         return
       }
 
-      // Confirm the backend returned the exact ID that was requested.
+      // Confirm exact certificate ID
       if (
         !data.certificate ||
         data.certificate.certificateId !== requestedId ||
@@ -151,6 +160,7 @@ function App() {
       setMessage('Certificate found!')
     } catch (error) {
       if (requestNumber !== latestVerificationRequest.current) return
+
       console.error('Verification error:', error)
       setMessage(error.message || 'Unable to connect to the backend.')
     } finally {
@@ -198,7 +208,6 @@ function App() {
       setBlockchainMessage(
         `Certificate ${certificateIdBeingRecorded} was successfully recorded on Sepolia. Transaction: ${transaction.hash}`
       )
-
     } catch (error) {
       console.error('Blockchain issue error:', error)
 
@@ -206,7 +215,9 @@ function App() {
         setBlockchainMessage('Transaction was rejected in MetaMask.')
       } else {
         setBlockchainMessage(
-          error.reason || error.shortMessage || error.message ||
+          error.reason ||
+          error.shortMessage ||
+          error.message ||
           'Unable to record certificate.'
         )
       }
@@ -257,11 +268,13 @@ function App() {
           ? 'Blockchain verification successful: this certificate is valid on Sepolia.'
           : 'This certificate hash is not recorded as valid on the blockchain.'
       )
-
     } catch (error) {
       console.error('Blockchain verification error:', error)
+
       setBlockchainMessage(
-        error.shortMessage || error.reason || error.message ||
+        error.shortMessage ||
+        error.reason ||
+        error.message ||
         'Unable to verify on blockchain.'
       )
     } finally {
@@ -297,7 +310,7 @@ function App() {
     }
   }
 
-  // Generate a URL for this certificate
+  // Generate certificate verification URL
   const certificateVerificationUrl = certificate
     ? `${window.location.origin}/?certificateId=${encodeURIComponent(
       certificate.certificateId
@@ -310,6 +323,7 @@ function App() {
     if (!svg) return
 
     const svgData = new XMLSerializer().serializeToString(svg)
+
     const blob = new Blob([svgData], {
       type: 'image/svg+xml;charset=utf-8',
     })
@@ -319,24 +333,27 @@ function App() {
 
     link.href = url
     link.download = `${certificate.certificateId}-QR.svg`
+
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+
     URL.revokeObjectURL(url)
 
     setQrMessage('QR code downloaded successfully!')
   }
 
-  // Accept either a raw certificate ID or a verification URL
+  // Accept either a raw certificate ID or verification URL
   const extractCertificateId = (text) => {
     const value = text.trim()
 
     try {
       const url = new URL(value)
       const id = url.searchParams.get('certificateId')
+
       if (id) return id
     } catch {
-      // The scanned value may simply be a certificate ID.
+      // Scanned value may simply be a certificate ID
     }
 
     return value
@@ -365,9 +382,9 @@ function App() {
       await handleVerify(scannedId)
 
       setQrMessage('QR code scanned successfully!')
-
     } catch (error) {
       console.error('QR scanning error:', error)
+
       setQrMessage(
         'Unable to read QR code. Please upload a valid QR image.'
       )
@@ -387,6 +404,7 @@ function App() {
       <nav>
         <div className="logo">
           <span className="logo-icon">🎓</span>
+
           <div className="logo-text">
             <span className="logo-name">CERTICHAIN</span>
             <span className="logo-tagline">
@@ -422,7 +440,6 @@ function App() {
           <h2>Verify Your Certificate</h2>
 
           <div className="verification-container">
-
             {/* Certificate ID Verification */}
             <div className="verification-card">
               <div className="card-icon">📄</div>
@@ -450,28 +467,51 @@ function App() {
                 {loading ? 'Checking...' : 'Verify Certificate'}
               </button>
 
-              {message && <p role="status" aria-live="polite">{message}</p>}
+              {message && (
+                <p role="status" aria-live="polite">
+                  {message}
+                </p>
+              )}
 
               {certificate && (
                 <div className="certificate-result">
                   <h3>✅ Certificate Details</h3>
 
-                  <p><strong>Certificate ID:</strong> {certificate.certificateId}</p>
-                  <p><strong>Student Name:</strong> {certificate.studentName}</p>
-                  <p><strong>Course:</strong> {certificate.courseName}</p>
-                  <p><strong>Institution:</strong> {certificate.institution}</p>
-                  <p><strong>Issue Date:</strong> {certificate.issueDate}</p>
+                  <p>
+                    <strong>Certificate ID:</strong>{' '}
+                    {certificate.certificateId}
+                  </p>
+
+                  <p>
+                    <strong>Student Name:</strong>{' '}
+                    {certificate.studentName}
+                  </p>
+
+                  <p>
+                    <strong>Course:</strong> {certificate.courseName}
+                  </p>
+
+                  <p>
+                    <strong>Institution:</strong> {certificate.institution}
+                  </p>
+
+                  <p>
+                    <strong>Issue Date:</strong> {certificate.issueDate}
+                  </p>
 
                   {/* SHA-256 Hash */}
                   <div className="certificate-hash">
                     <h4>🔐 SHA-256 Digital Fingerprint</h4>
+
                     <p className="hash-value">{certificateHash}</p>
 
                     <button type="button" onClick={handleCopyHash}>
                       📋 Copy Hash
                     </button>
 
-                    {copyMessage && <p role="status">{copyMessage}</p>}
+                    {copyMessage && (
+                      <p role="status">{copyMessage}</p>
+                    )}
                   </div>
 
                   {/* Blockchain Actions */}
@@ -493,22 +533,32 @@ function App() {
                       onClick={verifyCertificateOnBlockchain}
                       disabled={blockchainLoading}
                     >
-                      {blockchainLoading ? 'Please wait...' : 'Verify on Blockchain'}
+                      {blockchainLoading
+                        ? 'Please wait...'
+                        : 'Verify on Blockchain'}
                     </button>
 
                     {blockchainMessage && (
-                      <p role="status" aria-live="polite">{blockchainMessage}</p>
+                      <p role="status" aria-live="polite">
+                        {blockchainMessage}
+                      </p>
                     )}
 
                     {blockchainVerification &&
-                      blockchainVerification.certificateId === certificate.certificateId && (
+                      blockchainVerification.certificateId ===
+                      certificate.certificateId && (
                         <div>
                           <p>
                             <strong>Blockchain status:</strong>{' '}
-                            {blockchainVerification.valid ? 'Valid' : 'Not valid / not recorded'}
+                            {blockchainVerification.valid
+                              ? 'Valid'
+                              : 'Not valid / not recorded'}
                           </p>
 
-                          <p><strong>Issued by:</strong> {blockchainVerification.issuedBy}</p>
+                          <p>
+                            <strong>Issued by:</strong>{' '}
+                            {blockchainVerification.issuedBy}
+                          </p>
 
                           {blockchainVerification.issuedAt !== '0' && (
                             <p>
@@ -525,15 +575,21 @@ function App() {
                   {/* Generated QR Code */}
                   <div className="certificate-qr">
                     <h4>▦ Certificate QR Code</h4>
-                    <p>Scan this QR code to open this certificate's verification page.</p>
 
-                    <div style={{
-                      background: '#ffffff',
-                      display: 'inline-block',
-                      padding: '14px',
-                      borderRadius: '10px',
-                      margin: '10px 0'
-                    }}>
+                    <p>
+                      Scan this QR code to open this certificate's verification
+                      page.
+                    </p>
+
+                    <div
+                      style={{
+                        background: '#ffffff',
+                        display: 'inline-block',
+                        padding: '14px',
+                        borderRadius: '10px',
+                        margin: '10px 0',
+                      }}
+                    >
                       <QRCodeSVG
                         key={certificate.certificateId}
                         id="certificate-qr-code"
@@ -545,7 +601,8 @@ function App() {
                     </div>
 
                     <p>
-                      <strong>Certificate:</strong> {certificate.certificateId}
+                      <strong>Certificate:</strong>{' '}
+                      {certificate.certificateId}
                     </p>
 
                     <button type="button" onClick={downloadQRCode}>
@@ -564,7 +621,8 @@ function App() {
               <h3>QR Verification</h3>
 
               <p>
-                Upload the QR code image on your certificate to verify its authenticity.
+                Upload the QR code image on your certificate to verify its
+                authenticity.
               </p>
 
               <label htmlFor="qrUpload">Choose QR Code Image</label>
@@ -585,11 +643,14 @@ function App() {
                 {qrLoading ? 'Scanning...' : 'Upload & Scan QR Code'}
               </button>
 
-              {qrMessage && <p role="status" aria-live="polite">{qrMessage}</p>}
+              {qrMessage && (
+                <p role="status" aria-live="polite">
+                  {qrMessage}
+                </p>
+              )}
 
               <div id="qr-reader"></div>
             </div>
-
           </div>
         </section>
 
@@ -607,8 +668,13 @@ function App() {
 
               <div className="certificate-divider"></div>
 
-              <p className="certificate-label">CERTIFICATE OF ACHIEVEMENT</p>
-              <p className="presented-text">This certificate is proudly presented to</p>
+              <p className="certificate-label">
+                CERTIFICATE OF ACHIEVEMENT
+              </p>
+
+              <p className="presented-text">
+                This certificate is proudly presented to
+              </p>
 
               <h1 className="student-name">
                 {certificate?.studentName || 'STUDENT NAME'}
@@ -616,14 +682,17 @@ function App() {
 
               <div className="gold-line"></div>
 
-              <p className="course-text">For successfully completing the course</p>
+              <p className="course-text">
+                For successfully completing the course
+              </p>
 
               <h2 className="course-name">
                 {certificate?.courseName || 'COURSE NAME'}
               </h2>
 
               <p className="appreciation">
-                In recognition of dedication, hard work and successful academic achievement.
+                In recognition of dedication, hard work and successful
+                academic achievement.
               </p>
 
               <div className="certificate-details">
@@ -647,7 +716,10 @@ function App() {
                     level="H"
                     includeMargin
                   />
-                  <p style={{ fontSize: '11px' }}>Scan to verify certificate</p>
+
+                  <p style={{ fontSize: '11px' }}>
+                    Scan to verify certificate
+                  </p>
                 </div>
               )}
 
@@ -683,19 +755,28 @@ function App() {
             <div className="feature-card">
               <div className="card-icon">🎓</div>
               <h3>Degree Verification</h3>
-              <p>Verify the authenticity of degree certificates issued by universities.</p>
+              <p>
+                Verify the authenticity of degree certificates issued by
+                universities.
+              </p>
             </div>
 
             <div className="feature-card">
               <div className="card-icon">📚</div>
               <h3>Academic Records</h3>
-              <p>Check the authenticity of academic documents and student records.</p>
+              <p>
+                Check the authenticity of academic documents and student
+                records.
+              </p>
             </div>
 
             <div className="feature-card">
               <div className="card-icon">🛡️</div>
               <h3>Institutional Trust</h3>
-              <p>Help employers and institutions confirm academic qualifications.</p>
+              <p>
+                Help employers and institutions confirm academic
+                qualifications.
+              </p>
             </div>
           </div>
         </section>
@@ -705,7 +786,8 @@ function App() {
           <h2>For Academic Institutions</h2>
 
           <p className="section-description">
-            Our platform supports educational institutions in maintaining trust and transparency in academic certificate verification.
+            Our platform supports educational institutions in maintaining
+            trust and transparency in academic certificate verification.
           </p>
 
           <div className="three-column-container">
@@ -718,13 +800,18 @@ function App() {
             <div className="institution-card">
               <div className="card-icon">🏫</div>
               <h3>Colleges</h3>
-              <p>Help confirm student qualifications and course completion.</p>
+              <p>
+                Help confirm student qualifications and course completion.
+              </p>
             </div>
 
             <div className="institution-card">
               <div className="card-icon">💼</div>
               <h3>Employers</h3>
-              <p>Check the authenticity of academic qualifications submitted by applicants.</p>
+              <p>
+                Check the authenticity of academic qualifications submitted
+                by applicants.
+              </p>
             </div>
           </div>
         </section>
@@ -734,7 +821,9 @@ function App() {
       <footer id="contact">
         <h3>CERTICHAIN</h3>
         <p>Secure and reliable academic certificate verification.</p>
-        <p>© 2026 Academic Certificate Verification Portal. All Rights Reserved.</p>
+        <p>
+          © 2026 Academic Certificate Verification Portal. All Rights Reserved.
+        </p>
       </footer>
     </>
   )
